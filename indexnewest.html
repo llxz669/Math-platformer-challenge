@@ -1,0 +1,1168 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harry's Slime Adventure - 6 Levels</title>
+<style>
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  padding:15px;
+  background:#17152e;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+}
+
+h1 { color:#ffe36e; margin:8px 0; }
+
+#hud {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:12px auto;
+  font-size:17px;
+}
+
+.stat {
+  background:#302b55;
+  border:2px solid #6e62a8;
+  border-radius:10px;
+  padding:9px 14px;
+}
+
+canvas {
+  display:block;
+  width:min(900px,100%);
+  height:auto;
+  margin:0 auto;
+  border:4px solid #aaa0e8;
+  border-radius:12px;
+}
+
+#message {
+  min-height:28px;
+  margin:10px;
+  color:#ffe36e;
+  font-weight:bold;
+}
+
+button,input {
+  font-size:17px;
+  border-radius:9px;
+  border:0;
+  padding:10px 15px;
+}
+
+button {
+  cursor:pointer;
+  background:#ffe36e;
+  color:#282044;
+  font-weight:bold;
+}
+
+button:disabled {
+  cursor:not-allowed;
+  opacity:.4;
+}
+
+#controls {
+  margin:12px auto;
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+#questionPanel {
+  display:none;
+  background:#302b55;
+  border:3px solid #ffe36e;
+  border-radius:14px;
+  max-width:440px;
+  padding:18px;
+  margin:12px auto;
+}
+
+#questionText {
+  font-size:25px;
+  font-weight:bold;
+  margin:12px;
+  color:#ffe36e;
+}
+
+#answer {
+  width:160px;
+  text-align:center;
+}
+
+#downButton {
+  font-size:25px;
+  min-width:65px;
+}
+
+.small {
+  font-size:14px;
+  color:#d8d3f5;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧙 Harry's Slime Adventure</h1>
+
+<div id="hud">
+  <div class="stat">🏰 Level: <span id="level">1</span>/6</div>
+  <div class="stat">❤️ Health: <span id="health">3</span></div>
+  <div class="stat">🪙 Coins: <span id="coins">0</span>/<span id="totalCoins">6</span></div>
+  <div class="stat">👾 Slimes: <span id="slimes">0</span>/<span id="totalSlimes">3</span></div>
+</div>
+
+<canvas id="game" width="900" height="500"></canvas>
+
+<div id="message">Collect every coin and defeat every slime!</div>
+
+<div id="questionPanel">
+  <h2 id="questionTitle">⚔️ Slime Battle!</h2>
+  <div id="questionText"></div>
+  <input id="answer" type="number" placeholder="Your answer">
+  <button id="checkButton">Check Answer</button>
+  <p class="small">Correct answer = defeat the slime!</p>
+</div>
+
+<div id="controls">
+  <button id="leftButton">⬅ Left</button>
+  <button id="jumpButton">⬆ Jump</button>
+  <button id="rightButton">Right ➡</button>
+  <button id="downButton" disabled>⬇</button>
+  <button id="restartButton">🔄 Restart</button>
+</div>
+
+<p class="small">
+  Keyboard: A / D or arrow keys to move.
+  W / ↑ / Space to jump.
+  Complete each level, go to the castle and press ⬇.
+</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const levelDisplay = document.getElementById("level");
+const healthDisplay = document.getElementById("health");
+const coinsDisplay = document.getElementById("coins");
+const totalCoinsDisplay = document.getElementById("totalCoins");
+const slimesDisplay = document.getElementById("slimes");
+const totalSlimesDisplay = document.getElementById("totalSlimes");
+const message = document.getElementById("message");
+const questionPanel = document.getElementById("questionPanel");
+const questionText = document.getElementById("questionText");
+const questionTitle = document.getElementById("questionTitle");
+const answerInput = document.getElementById("answer");
+const checkButton = document.getElementById("checkButton");
+const downButton = document.getElementById("downButton");
+
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+
+const GRAVITY = 0.6;
+const JUMP_POWER = -13;
+const SPEED = 4;
+
+// ======================================
+// SIX LEVELS
+// ======================================
+
+const LEVELS = {
+
+  1: {
+    name:"The Castle Grounds",
+    sky:"#87ceeb",
+    ground:"#68472e",
+    hill:"#5b9b70",
+    coins:[
+      {x:150,y:390},
+      {x:280,y:390},
+      {x:420,y:390},
+      {x:550,y:390},
+      {x:790,y:185},
+      {x:830,y:82,locked:true}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:170,y:350,w:130,h:16},
+      {x:340,y:290,w:130,h:16},
+      {x:500,y:350,w:110,h:16},
+      {x:620,y:220,w:150,h:16},
+      {x:750,y:115,w:150,h:16}
+    ],
+    slimes:[
+      {x:230,y:420,w:36,h:30,boss:false},
+      {x:470,y:420,w:36,h:30,boss:false},
+      {x:780,y:85,w:48,h:38,boss:true}
+    ]
+  },
+
+  2: {
+    name:"The Enchanted Forest",
+    sky:"#9bdcaa",
+    ground:"#68472e",
+    hill:"#55a96a",
+    coins:[
+      {x:110,y:390},
+      {x:250,y:320},
+      {x:390,y:250},
+      {x:520,y:320},
+      {x:650,y:185},
+      {x:790,y:80},
+      {x:850,y:390}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:170,y:370,w:120,h:16},
+      {x:310,y:300,w:120,h:16},
+      {x:470,y:370,w:120,h:16},
+      {x:610,y:240,w:130,h:16},
+      {x:750,y:115,w:150,h:16}
+    ],
+    slimes:[
+      {x:200,y:420,w:36,h:30,boss:false},
+      {x:490,y:340,w:36,h:30,boss:false},
+      {x:800,y:420,w:36,h:30,boss:false}
+    ]
+  },
+
+  3: {
+    name:"The Dragon King's Castle",
+    sky:"#7776a8",
+    ground:"#68472e",
+    hill:"#5b9b70",
+    coins:[
+      {x:110,y:390},
+      {x:260,y:310},
+      {x:400,y:240},
+      {x:530,y:350},
+      {x:650,y:250},
+      {x:790,y:142},
+      {x:850,y:390,locked:true}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:170,y:360,w:120,h:16},
+      {x:310,y:290,w:120,h:16},
+      {x:470,y:360,w:120,h:16},
+
+      // Lowered middle platform
+      {x:620,y:285,w:150,h:16},
+
+      // Boss platform
+      {x:750,y:175,w:150,h:16}
+    ],
+    slimes:[
+      {x:220,y:420,w:36,h:30,boss:false},
+      {x:500,y:330,w:36,h:30,boss:false},
+      {x:780,y:135,w:52,h:42,boss:true}
+    ]
+  },
+
+  // NEW LEVEL 4
+  4: {
+    name:"The Lava Kingdom",
+    sky:"#a94f45",
+    ground:"#4b2525",
+    hill:"#773d36",
+    coins:[
+      {x:120,y:390},
+      {x:240,y:320},
+      {x:390,y:250},
+      {x:520,y:320},
+      {x:650,y:250},
+      {x:790,y:140},
+      {x:850,y:390}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:150,y:360,w:120,h:16},
+      {x:300,y:290,w:120,h:16},
+      {x:450,y:360,w:120,h:16},
+      {x:620,y:285,w:150,h:16},
+      {x:750,y:175,w:150,h:16}
+    ],
+    slimes:[
+      {x:200,y:420,w:36,h:30,boss:false},
+      {x:480,y:330,w:36,h:30,boss:false},
+      {x:820,y:420,w:36,h:30,boss:false}
+    ]
+  },
+
+  // NEW LEVEL 5
+  5: {
+    name:"The Frozen Mountains",
+    sky:"#b7d8ed",
+    ground:"#536d87",
+    hill:"#779ab4",
+    coins:[
+      {x:120,y:390},
+      {x:240,y:320},
+      {x:390,y:250},
+      {x:520,y:320},
+      {x:650,y:250},
+      {x:790,y:140},
+      {x:850,y:390}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:150,y:360,w:120,h:16},
+      {x:300,y:290,w:120,h:16},
+      {x:450,y:360,w:120,h:16},
+      {x:620,y:285,w:150,h:16},
+      {x:750,y:175,w:150,h:16}
+    ],
+    slimes:[
+      {x:200,y:420,w:36,h:30,boss:false},
+      {x:480,y:330,w:36,h:30,boss:false},
+      {x:820,y:420,w:36,h:30,boss:false}
+    ]
+  },
+
+  // NEW FINAL LEVEL 6
+  6: {
+    name:"The Final Dungeon",
+    sky:"#302b55",
+    ground:"#29213f",
+    hill:"#453a69",
+    coins:[
+      {x:120,y:390},
+      {x:240,y:320},
+      {x:390,y:250},
+      {x:520,y:320},
+      {x:650,y:250},
+      {x:790,y:140},
+      {x:850,y:390,locked:true}
+    ],
+    platforms:[
+      {x:0,y:450,w:900,h:50},
+      {x:150,y:360,w:120,h:16},
+      {x:300,y:290,w:120,h:16},
+      {x:450,y:360,w:120,h:16},
+      {x:620,y:285,w:150,h:16},
+      {x:750,y:175,w:150,h:16}
+    ],
+    slimes:[
+      {x:200,y:420,w:36,h:30,boss:false},
+      {x:480,y:330,w:36,h:30,boss:false},
+      {x:780,y:135,w:60,h:48,boss:true}
+    ]
+  }
+};
+
+// ======================================
+// GAME VARIABLES
+// ======================================
+
+let currentLevel = 1;
+let player;
+let coins = [];
+let slimes = [];
+let platforms = [];
+let health = 3;
+let collectedCoins = 0;
+let defeatedSlimes = 0;
+let questionLocked = false;
+let levelComplete = false;
+let gameOver = false;
+let currentEnemy = null;
+let currentAnswer = 0;
+let castleReady = false;
+let keys = {};
+let confetti = [];
+let animationId = null;
+
+function makePlayer() {
+  return {
+    x:45,
+    y:390,
+    w:30,
+    h:42,
+    vx:0,
+    vy:0,
+    onGround:false
+  };
+}
+
+// ======================================
+// LOAD LEVEL
+// ======================================
+
+function loadLevel(number) {
+  currentLevel = number;
+  const data = LEVELS[number];
+
+  player = makePlayer();
+  health = 3;
+  collectedCoins = 0;
+  defeatedSlimes = 0;
+
+  questionLocked = false;
+  levelComplete = false;
+  gameOver = false;
+  currentEnemy = null;
+  castleReady = false;
+
+  coins = data.coins.map(c=>({...c,collected:false}));
+  platforms = data.platforms.map(p=>({...p}));
+  slimes = data.slimes.map((s,i)=>({
+    ...s,
+    alive:true,
+    id:i,
+    direction:i%2===0?1:-1
+  }));
+
+  questionPanel.style.display = "none";
+  downButton.disabled = true;
+  downButton.style.display = number===6?"none":"inline-block";
+
+  levelDisplay.textContent = number;
+  message.textContent =
+    data.name+" — collect every coin and defeat every slime!";
+
+  updateHUD();
+}
+
+function updateHUD() {
+  coinsDisplay.textContent = collectedCoins;
+  totalCoinsDisplay.textContent = coins.length;
+  slimesDisplay.textContent = defeatedSlimes;
+  totalSlimesDisplay.textContent = slimes.length;
+  healthDisplay.textContent = health;
+}
+
+function rectsOverlap(a,b) {
+  return a.x < b.x+b.w &&
+         a.x+a.w > b.x &&
+         a.y < b.y+b.h &&
+         a.y+a.h > b.y;
+}
+
+// ======================================
+// PLAYER MOVEMENT
+// ======================================
+
+function movePlayer() {
+  if (gameOver || questionLocked) return;
+
+  player.vx = 0;
+
+  if (keys.ArrowLeft || keys.a || keys.A) {
+    player.vx = -SPEED;
+  }
+
+  if (keys.ArrowRight || keys.d || keys.D) {
+    player.vx = SPEED;
+  }
+
+  player.x += player.vx;
+  player.x = Math.max(0,Math.min(WIDTH-player.w,player.x));
+
+  const oldBottom = player.y+player.h;
+
+  player.vy += GRAVITY;
+  player.y += player.vy;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    const newBottom = player.y+player.h;
+    const horizontal =
+      player.x+player.w>p.x && player.x<p.x+p.w;
+
+    if (
+      horizontal &&
+      oldBottom<=p.y &&
+      newBottom>=p.y &&
+      player.vy>=0
+    ) {
+      player.y = p.y-player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+
+  if (player.y>HEIGHT+100) {
+    loseHealth();
+    player.x = 45;
+    player.y = 390;
+    player.vy = 0;
+  }
+
+  if (!levelComplete) {
+    checkCoins();
+    checkSlimeCollision();
+  }
+
+  if (levelComplete && currentLevel<6) {
+    checkCastleEntrance();
+  }
+}
+
+function jump() {
+  if (gameOver || questionLocked) return;
+
+  if (player.onGround) {
+    player.vy = JUMP_POWER;
+    player.onGround = false;
+  }
+}
+
+// ======================================
+// COINS
+// ======================================
+
+function checkCoins() {
+  for (const coin of coins) {
+    if (coin.collected) continue;
+    if (coin.locked && hasLivingBoss()) continue;
+
+    const box = {
+      x:coin.x-10,
+      y:coin.y-10,
+      w:20,
+      h:20
+    };
+
+    if (rectsOverlap(player,box)) {
+      coin.collected = true;
+      collectedCoins++;
+      message.textContent = "🪙 Coin collected!";
+      updateHUD();
+      checkLevelComplete();
+    }
+  }
+}
+
+function hasLivingBoss() {
+  return slimes.some(s=>s.alive && s.boss);
+}
+
+// ======================================
+// SLIME BATTLES
+// ======================================
+
+function checkSlimeCollision() {
+  if (questionLocked || levelComplete) return;
+
+  for (const slime of slimes) {
+    if (slime.alive && rectsOverlap(player,slime)) {
+      startBattle(slime);
+      return;
+    }
+  }
+}
+
+function makeDivisionQuestion() {
+  let divisor;
+  let answer;
+  let dividend;
+
+  do {
+    divisor = Math.floor(Math.random()*8)+2;
+    answer = Math.floor(Math.random()*113)+12;
+    dividend = divisor*answer;
+  } while (dividend<100 || dividend>999);
+
+  return {
+    dividend:dividend,
+    divisor:divisor,
+    answer:answer
+  };
+}
+
+function startBattle(slime) {
+  questionLocked = true;
+  currentEnemy = slime;
+
+  let a,b;
+
+  // LEVEL 6 FINAL BOSS: THREE-DIGIT DIVISION!
+  if (slime.boss && currentLevel===6) {
+    const question = makeDivisionQuestion();
+
+    currentAnswer = question.answer;
+
+    questionText.textContent =
+      `${question.dividend} ÷ ${question.divisor} = ?`;
+
+    questionTitle.textContent = "💀 FINAL BOSS: DIVISION CHALLENGE!";
+  }
+
+  // LEVEL 3 BOSS: THREE-DIGIT MULTIPLICATION
+  else if (slime.boss && currentLevel===3) {
+    a = Math.floor(Math.random()*900)+100;
+    b = Math.floor(Math.random()*900)+100;
+
+    currentAnswer = a*b;
+    questionText.textContent = `${a} × ${b} = ?`;
+    questionTitle.textContent = "👑 DRAGON KING BATTLE!";
+  }
+
+  // OTHER SLIMES
+  else {
+    a = Math.floor(Math.random()*20)+5;
+    b = Math.floor(Math.random()*20)+5;
+
+    if (Math.random()<0.5) {
+      currentAnswer = a+b;
+      questionText.textContent = `${a} + ${b} = ?`;
+    } else {
+      if (a<b) [a,b] = [b,a];
+
+      currentAnswer = a-b;
+      questionText.textContent = `${a} - ${b} = ?`;
+    }
+
+    questionTitle.textContent =
+      slime.boss ? "👑 BOSS SLIME BATTLE!" : "⚔️ SLIME BATTLE!";
+  }
+
+  answerInput.value = "";
+  questionPanel.style.display = "block";
+  answerInput.focus();
+
+  message.textContent = "Solve the question to defeat the slime!";
+}
+
+function checkAnswer() {
+  if (!questionLocked || !currentEnemy) return;
+
+  const value = answerInput.value.trim();
+
+  if (value==="") {
+    message.textContent = "Enter an answer first!";
+    return;
+  }
+
+  if (Number(value)===currentAnswer) {
+    currentEnemy.alive = false;
+    defeatedSlimes++;
+
+    if (currentLevel===6 && currentEnemy.boss) {
+      message.textContent =
+        "🔥 INCREDIBLE! YOU DEFEATED THE FINAL BOSS!";
+    } else {
+      message.textContent = "🎉 Correct! You defeated the slime!";
+    }
+
+  } else {
+    health--;
+    message.textContent =
+      "❌ Wrong answer! You lost one health point.";
+
+    player.x = Math.max(0,player.x-45);
+    updateHUD();
+  }
+
+  currentEnemy = null;
+  questionLocked = false;
+  questionPanel.style.display = "none";
+
+  updateHUD();
+
+  if (health<=0) {
+    endGame(false);
+    return;
+  }
+
+  checkLevelComplete();
+}
+
+checkButton.addEventListener("click",checkAnswer);
+
+answerInput.addEventListener("keydown",event=>{
+  if (event.key==="Enter") checkAnswer();
+});
+
+// ======================================
+// LEVEL COMPLETION
+// ======================================
+
+function checkLevelComplete() {
+  if (levelComplete || gameOver) return;
+
+  const allCoins = coins.every(c=>c.collected);
+  const allSlimes = slimes.every(s=>!s.alive);
+
+  if (allCoins && allSlimes) {
+    levelComplete = true;
+    startConfetti();
+
+    if (currentLevel<6) {
+      message.textContent =
+        "🎉 LEVEL COMPLETE! Walk to the castle and press ⬇ to continue!";
+    } else {
+      endGame(true);
+    }
+  }
+}
+
+function checkCastleEntrance() {
+  const nearCastle =
+    player.x+player.w>650 &&
+    player.x<790 &&
+    player.y+player.h>=400;
+
+  castleReady = nearCastle;
+  downButton.disabled = !nearCastle;
+
+  if (nearCastle) {
+    message.textContent =
+      "🏰 You're at the castle! Press ⬇ to enter the next level!";
+  }
+}
+
+function nextLevel() {
+  if (!levelComplete || currentLevel>=6 || !castleReady) return;
+
+  confetti = [];
+  loadLevel(currentLevel+1);
+}
+
+downButton.addEventListener("click",nextLevel);
+
+// ======================================
+// HEALTH AND GAME OVER
+// ======================================
+
+function loseHealth() {
+  if (gameOver) return;
+
+  health--;
+  updateHUD();
+
+  if (health<=0) {
+    endGame(false);
+  }
+}
+
+function endGame(won) {
+  gameOver = true;
+  levelComplete = true;
+  questionLocked = false;
+
+  questionPanel.style.display = "none";
+  downButton.disabled = true;
+
+  if (won) {
+    message.textContent =
+      "🏆 YOU BEAT ALL SIX LEVELS! YOU ARE THE ULTIMATE SLIME CHAMPION!";
+    startConfetti();
+  } else {
+    message.textContent =
+      "💀 GAME OVER! Press Restart to try again.";
+  }
+}
+
+// ======================================
+// CONFETTI
+// ======================================
+
+function startConfetti() {
+  confetti = [];
+
+  for (let i=0;i<180;i++) {
+    confetti.push({
+      x:Math.random()*WIDTH,
+      y:-Math.random()*HEIGHT,
+      size:Math.random()*8+4,
+      speed:Math.random()*4+2,
+      drift:Math.random()*3-1.5,
+      rotation:Math.random()*6
+    });
+  }
+}
+
+function updateConfetti() {
+  for (const c of confetti) {
+    c.y += c.speed;
+    c.x += c.drift;
+    c.rotation += 0.08;
+
+    if (c.y>HEIGHT) {
+      c.y = -10;
+      c.x = Math.random()*WIDTH;
+    }
+  }
+}
+
+function drawConfetti() {
+  const colors = [
+    "#ff4d6d",
+    "#ffe66d",
+    "#4dd4ac",
+    "#70a1ff",
+    "#d980fa"
+  ];
+
+  confetti.forEach((c,i)=>{
+    ctx.save();
+    ctx.translate(c.x,c.y);
+    ctx.rotate(c.rotation);
+    ctx.fillStyle = colors[i%colors.length];
+    ctx.fillRect(-c.size/2,-c.size/2,c.size,c.size);
+    ctx.restore();
+  });
+}
+
+// ======================================
+// DRAW BACKGROUND
+// ======================================
+
+function drawBackground() {
+  const data = LEVELS[currentLevel];
+
+  ctx.fillStyle = data.sky;
+  ctx.fillRect(0,0,WIDTH,HEIGHT);
+
+  // Sun
+  ctx.fillStyle = currentLevel===6?"#d6c5ff":"#fff1a8";
+  ctx.beginPath();
+  ctx.arc(100,85,38,0,Math.PI*2);
+  ctx.fill();
+
+  // Clouds
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+
+  for (let i=0;i<5;i++) {
+    const x = 180+i*160;
+
+    ctx.beginPath();
+    ctx.arc(x,80,20,0,Math.PI*2);
+    ctx.arc(x+25,70,25,0,Math.PI*2);
+    ctx.arc(x+50,82,18,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // Hills
+  ctx.fillStyle = data.hill;
+
+  ctx.beginPath();
+  ctx.moveTo(0,400);
+  ctx.quadraticCurveTo(180,260,360,400);
+  ctx.quadraticCurveTo(550,250,760,400);
+  ctx.lineTo(900,400);
+  ctx.lineTo(900,500);
+  ctx.lineTo(0,500);
+  ctx.fill();
+}
+
+// ======================================
+// DRAW PLATFORMS
+// ======================================
+
+function drawPlatforms() {
+  const data = LEVELS[currentLevel];
+
+  for (const p of platforms) {
+    ctx.fillStyle = data.ground;
+    ctx.fillRect(p.x,p.y,p.w,p.h);
+
+    ctx.fillStyle = currentLevel===5?"#dff6ff":"#65b84c";
+    ctx.fillRect(p.x,p.y,p.w,6);
+  }
+}
+
+// ======================================
+// DRAW CASTLE
+// ======================================
+
+function drawCastle() {
+  ctx.fillStyle = currentLevel===6?"#35284e":"#51476f";
+
+  ctx.fillRect(650,300,190,150);
+  ctx.fillRect(660,260,45,190);
+  ctx.fillRect(785,260,45,190);
+
+  ctx.fillStyle = "#59456e";
+
+  ctx.beginPath();
+  ctx.moveTo(655,260);
+  ctx.lineTo(682,210);
+  ctx.lineTo(710,260);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(780,260);
+  ctx.lineTo(807,210);
+  ctx.lineTo(835,260);
+  ctx.fill();
+
+  ctx.fillStyle = "#34243e";
+
+  ctx.beginPath();
+  ctx.arc(745,450,35,Math.PI,0);
+  ctx.lineTo(780,450);
+  ctx.lineTo(710,450);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffe36e";
+  ctx.font = "bold 17px Arial";
+  ctx.fillText("CASTLE",700,330);
+}
+
+// ======================================
+// DRAW COINS
+// ======================================
+
+function drawCoins() {
+  for (const coin of coins) {
+    if (coin.collected) continue;
+
+    if (coin.locked && hasLivingBoss()) {
+      ctx.fillStyle = "#888";
+
+      ctx.beginPath();
+      ctx.arc(coin.x,coin.y,12,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.fillStyle = "white";
+      ctx.font = "16px Arial";
+      ctx.fillText("🔒",coin.x-9,coin.y+6);
+
+    } else {
+      ctx.fillStyle = "#ffd700";
+
+      ctx.beginPath();
+      ctx.arc(coin.x,coin.y,10,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#b87900";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff4a3";
+
+      ctx.beginPath();
+      ctx.arc(coin.x-3,coin.y-3,3,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+}
+
+// ======================================
+// DRAW SLIMES
+// ======================================
+
+function drawSlimes() {
+  for (const slime of slimes) {
+    if (!slime.alive) continue;
+
+    let slimeColor = "#35c96b";
+
+    if (slime.boss) {
+      slimeColor = currentLevel===6 ? "#7d20a8" : "#a51d42";
+    }
+
+    ctx.fillStyle = slimeColor;
+
+    ctx.beginPath();
+    ctx.ellipse(
+      slime.x+slime.w/2,
+      slime.y+slime.h/2,
+      slime.w/2,
+      slime.h/2,
+      0,Math.PI,Math.PI*2
+    );
+
+    ctx.lineTo(slime.x,slime.y+slime.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = "white";
+
+    ctx.beginPath();
+    ctx.arc(slime.x+slime.w*.35,slime.y+slime.h*.55,4,0,Math.PI*2);
+    ctx.arc(slime.x+slime.w*.68,slime.y+slime.h*.55,4,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "#222";
+
+    ctx.beginPath();
+    ctx.arc(slime.x+slime.w*.35,slime.y+slime.h*.55,2,0,Math.PI*2);
+    ctx.arc(slime.x+slime.w*.68,slime.y+slime.h*.55,2,0,Math.PI*2);
+    ctx.fill();
+
+    if (slime.boss) {
+      ctx.fillStyle = "#ffe36e";
+      ctx.font = "20px Arial";
+      ctx.fillText("👑",slime.x+8,slime.y-5);
+    }
+  }
+}
+
+// ======================================
+// DRAW PLAYER
+// ======================================
+
+function drawPlayer() {
+  // Robe
+  ctx.fillStyle = "#5138a5";
+  ctx.fillRect(player.x+5,player.y+17,20,25);
+
+  // Face
+  ctx.fillStyle = "#ffd2a1";
+
+  ctx.beginPath();
+  ctx.arc(player.x+15,player.y+15,11,0,Math.PI*2);
+  ctx.fill();
+
+  // Hat
+  ctx.fillStyle = "#30206d";
+
+  ctx.beginPath();
+  ctx.moveTo(player.x-2,player.y+10);
+  ctx.lineTo(player.x+15,player.y-18);
+  ctx.lineTo(player.x+32,player.y+10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Hat band
+  ctx.fillStyle = "#ffe36e";
+  ctx.fillRect(player.x+3,player.y+8,24,4);
+
+  // Eyes
+  ctx.fillStyle = "#222";
+  ctx.fillRect(player.x+10,player.y+14,3,3);
+  ctx.fillRect(player.x+19,player.y+14,3,3);
+}
+
+// ======================================
+// MAIN DRAW
+// ======================================
+
+function draw() {
+  drawBackground();
+  drawCastle();
+  drawPlatforms();
+  drawCoins();
+  drawSlimes();
+  drawPlayer();
+
+  if (levelComplete && currentLevel<6) {
+    ctx.fillStyle = "rgba(20,15,50,0.55)";
+    ctx.fillRect(230,15,440,42);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 19px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      "LEVEL COMPLETE! GO TO THE CASTLE!",
+      450,43
+    );
+
+    ctx.textAlign = "left";
+  }
+
+  if (confetti.length>0) {
+    drawConfetti();
+    updateConfetti();
+  }
+}
+
+// ======================================
+// GAME LOOP
+// ======================================
+
+function gameLoop() {
+  movePlayer();
+  draw();
+
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+// ======================================
+// RESTART
+// ======================================
+
+function restartGame() {
+  if (animationId) {
+    cancelAnimationFrame(animationId);
+  }
+
+  keys = {};
+  confetti = [];
+
+  loadLevel(1);
+  gameLoop();
+}
+
+// ======================================
+// KEYBOARD CONTROLS
+// ======================================
+
+document.addEventListener("keydown",event=>{
+  const key = event.key;
+
+  if (["ArrowLeft","ArrowRight","ArrowUp"," "].includes(key)) {
+    event.preventDefault();
+  }
+
+  keys[key] = true;
+
+  if (
+    key===" " ||
+    key==="ArrowUp" ||
+    key==="w" ||
+    key==="W"
+  ) {
+    jump();
+  }
+
+  if (key==="ArrowDown" && !downButton.disabled) {
+    nextLevel();
+  }
+});
+
+document.addEventListener("keyup",event=>{
+  keys[event.key] = false;
+});
+
+// ======================================
+// BUTTON CONTROLS
+// ======================================
+
+function holdButton(button,key) {
+  button.addEventListener("pointerdown",event=>{
+    event.preventDefault();
+    keys[key] = true;
+  });
+
+  button.addEventListener("pointerup",()=>keys[key]=false);
+  button.addEventListener("pointerleave",()=>keys[key]=false);
+  button.addEventListener("pointercancel",()=>keys[key]=false);
+}
+
+holdButton(document.getElementById("leftButton"),"ArrowLeft");
+holdButton(document.getElementById("rightButton"),"ArrowRight");
+
+document.getElementById("jumpButton").addEventListener("pointerdown",event=>{
+  event.preventDefault();
+  jump();
+});
+
+document.getElementById("restartButton").addEventListener("click",restartGame);
+
+// ======================================
+// START GAME
+// ======================================
+
+loadLevel(1);
+gameLoop();
+
+</script>
+</body>
+</html>
